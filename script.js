@@ -87,15 +87,20 @@ function validateField(input, errorId, validateFn) {
     return isValid;
 }
 
-const OWNER_EMAIL = 'niharikagandham23@gmail.com';
+/* Web3Forms access key (safe to be public; it only lets the form send to your email) */
+const WEB3FORMS_KEY = '518dfac2-8a2b-4795-99b0-56b6b900aad0';
 
 if (contactForm) {
-    contactForm.addEventListener('submit', (e) => {
+    const submitBtn = document.getElementById('submit-btn');
+    const submitLabel = submitBtn ? submitBtn.querySelector('span') : null;
+
+    contactForm.addEventListener('submit', async (e) => {
         e.preventDefault();
 
         const nameInput = document.getElementById('form-name');
         const emailInput = document.getElementById('form-email');
         const messageInput = document.getElementById('form-message');
+        const botcheck = document.getElementById('form-botcheck');
 
         const nameValid = validateField(nameInput, 'name-error', v => v.length > 0);
         const emailValid = validateField(emailInput, 'email-error', v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v));
@@ -104,21 +109,43 @@ if (contactForm) {
         formSuccess.classList.remove('visible');
         formFail.classList.remove('visible');
 
-        if (nameValid && emailValid && messageValid) {
-            const name = nameInput.value.trim();
-            const senderEmail = emailInput.value.trim();
-            const message = messageInput.value.trim();
-
-            const subject = `Portfolio contact from ${name}`;
-            const body = `Name: ${name}\nEmail: ${senderEmail}\n\nMessage:\n${message}`;
-            const mailtoUrl = `mailto:${OWNER_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-
-            window.location.href = mailtoUrl;
-
-            formSuccess.classList.add('visible');
-            contactForm.reset();
-        } else {
+        if (!(nameValid && emailValid && messageValid)) {
             formFail.classList.add('visible');
+            return;
+        }
+
+        const name = nameInput.value.trim();
+        const payload = {
+            access_key: WEB3FORMS_KEY,
+            subject: `Portfolio contact from ${name}`,
+            from_name: 'Portfolio Website',
+            name: name,
+            email: emailInput.value.trim(),
+            message: messageInput.value.trim(),
+            botcheck: botcheck ? botcheck.checked : false
+        };
+
+        if (submitBtn) submitBtn.disabled = true;
+        if (submitLabel) submitLabel.textContent = 'Sending...';
+
+        try {
+            const res = await fetch('https://api.web3forms.com/submit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                formSuccess.classList.add('visible');
+                contactForm.reset();
+            } else {
+                formFail.classList.add('visible');
+            }
+        } catch (err) {
+            formFail.classList.add('visible');
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+            if (submitLabel) submitLabel.textContent = 'Send Message';
         }
     });
 }
